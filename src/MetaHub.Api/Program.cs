@@ -18,8 +18,8 @@ builder.Host.UseSerilog((context, services, config) => config
     .Enrich.FromLogContext()
     .WriteTo.Console());
 
-var connectionString = builder.Configuration.GetConnectionString("MetaHub")
-    ?? Environment.GetEnvironmentVariable("METAHUB_CONNECTION")
+var connectionString = Environment.GetEnvironmentVariable("METAHUB_CONNECTION")
+    ?? builder.Configuration.GetConnectionString("MetaHub")
     ?? "Host=localhost;Port=5432;Database=metahub;Username=metahub;Password=metahub";
 
 builder.Services.AddMetaHubInfrastructure(connectionString);

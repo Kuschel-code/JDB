@@ -28,7 +28,7 @@ only then aggregates metadata.
 | Mode | What runs | Database | Best for |
 |------|-----------|----------|----------|
 | **Embedded plugin** (default) | Everything inside Jellyfin | local **SQLite** | Most users — no Docker, no server |
-| **Standalone server** | Separate ASP.NET API + workers | **PostgreSQL** or SQLite | Non-Jellyfin clients, multi-app setups |
+| **Standalone server** | Separate ASP.NET API + workers | **PostgreSQL** | Non-Jellyfin clients, multi-app setups |
 
 ---
 
@@ -36,10 +36,11 @@ only then aggregates metadata.
 
 | Jellyfin server | MetaHub plugin | .NET |
 |---|---|---|
-| **12.0, 12.1+** | **0.2.x** | 10 |
+| **12.4** | **0.2.1.0** (source build) | 10 |
+| 12.0–12.3 | 0.2.0.0 | 10 |
 | 10.11.x | 0.1.9.9 (last 10.11 build) | 9 |
 
-The repository below serves both: Jellyfin only offers the build whose `targetAbi` fits your
+The repository below lists published builds only. Jellyfin only offers the build whose `targetAbi` fits your
 server, so a 10.11 server keeps seeing 0.1.9.9 and a 12.x server gets 0.2.x. Upgrading a
 server from 10.11 to 12? Update the plugin from the catalog after the upgrade and restart —
 the embedded database is kept.
@@ -327,9 +328,11 @@ All `/api` routes require the `X-Api-Key` header when `MetaHub:ApiKey` is config
 ```bash
 dotnet build      # build all projects
 dotnet test       # unit + SQLite integration tests
+dotnet publish src/MetaHub.Jellyfin -c Release -o publish/jellyfin-plugin
+bash scripts/package-plugin.sh  # creates the plugin ZIP in artifacts/
 ```
 
-**Cutting a release:** push a tag (`git tag v0.2.0.0 && git push origin v0.2.0.0`) **or** run it
+**Cutting a release:** push a tag (`git tag v0.2.1.0 && git push origin v0.2.1.0`) **or** run it
 from the UI — **Actions → Release → Run workflow**, enter the version. The workflow creates the
 tag + GitHub Release, builds the runtime zips and the Jellyfin plugin zip, and updates
 [`manifest.json`](manifest.json) (with the plugin zip's MD5) so the plugin repository link

@@ -77,7 +77,9 @@ public static class DependencyInjection
             // Incompatible (or pre-versioning) schema — drop and rebuild from the current model.
             db.Database.EnsureDeleted();
             db.Database.EnsureCreated();
-            db.Database.ExecuteSqlRaw($"PRAGMA user_version = {schemaVersion};");
+            // SQLite PRAGMA assignments require a literal. Only format the computed integer.
+            var pragma = FormattableString.Invariant($"PRAGMA user_version = {schemaVersion};");
+            db.Database.ExecuteSqlRaw(pragma);
         }
         else
         {

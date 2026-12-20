@@ -41,13 +41,15 @@ public static class MetaHubEndpoints
         admin.MapGet("/stats", GetStats);
     }
 
+    private static IQueryable<Work> WorkDetails(MetaHubDbContext db) =>
+        db.Works.AsNoTracking().AsSplitQuery()
+            .Include(w => w.ExternalIds)
+            .Include(w => w.WorkGenres).ThenInclude(g => g.Genre)
+            .Include(w => w.Credits).ThenInclude(c => c.Person);
+
     private static async Task<IResult> GetWork(Guid id, MetaHubDbContext db, CancellationToken ct, string? lang = null)
     {
-        var work = await db.Works
-            .Include(w => w.ExternalIds)
-            .Include(w => w.Credits).ThenInclude(c => c.Person)
-            .AsSplitQuery()
-            .AsNoTracking()
+        var work = await WorkDetails(db)
             .FirstOrDefaultAsync(w => w.Id == id, ct);
 
         return work is null ? Results.NotFound() : Results.Ok(ToResponse(work, lang));
@@ -89,11 +91,7 @@ public static class MetaHubEndpoints
         // A bare "tmdb" lookup must also match movie ids stored under TmdbMovie (TMDB's tv and movie
         // id spaces overlap), mirroring the embedded FindWorkIdAsync.
         var alsoTmdbMovie = src == ExternalIdSource.Tmdb;
-        var work = await db.Works
-            .Include(w => w.ExternalIds)
-            .Include(w => w.Credits).ThenInclude(c => c.Person)
-            .AsSplitQuery()
-            .AsNoTracking()
+        var work = await WorkDetails(db)
             .FirstOrDefaultAsync(
                 w => w.ExternalIds.Any(x => x.ExternalValue == id
                     && (x.Source == src || (alsoTmdbMovie && x.Source == ExternalIdSource.TmdbMovie))), ct);
@@ -107,7 +105,7 @@ public static class MetaHubEndpoints
         if (string.IsNullOrWhiteSpace(q))
             return Results.BadRequest("Query 'q' is required.");
 
-        var query = db.Works.Include(w => w.ExternalIds).AsNoTracking().AsQueryable();
+        var query = WorkDetails(db);
         if (!string.IsNullOrWhiteSpace(type) && Enum.TryParse<MediaType>(type, true, out var mediaType))
             query = query.Where(w => w.MediaType == mediaType);
 
@@ -115,7 +113,7 @@ public static class MetaHubEndpoints
         var works = await query
             .Where(w => EF.Functions.ILike(w.CanonicalTitle, pattern)
                      || (w.OriginalTitle != null && EF.Functions.ILike(w.OriginalTitle, pattern)))
-            .OrderBy(w => w.CanonicalTitle)
+            .OrderBy(w => w.CanonicalTitle).ThenBy(w => w.Id)
             .Take(Math.Clamp(limit, 1, 100))
             .ToListAsync(ct);
 
@@ -300,10 +298,14 @@ public static class MetaHubEndpoints
             w.ExternalIds.Select(x => new ExternalIdResponse(x.Source.ToString(), x.ExternalValue)).ToList(),
             w.Credits
                 .OrderBy(c => c.Order)
-                .Where(c => c.Person is not null)
+                .Where(c => c.Person is not null && c.Role != CreditRole.Studio)
                 .Select(c => new PersonResponse(
                     c.Person!.Name, c.Role.ToString(), c.Character, c.Person.ImageUrl, c.Order))
-                .ToList());
+                .ToList(),
+            w.WorkGenres.Where(g => !string.IsNullOrWhiteSpace(g.Genre?.Name))
+                .Select(g => g.Genre!.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+            w.Credits.Where(c => c.Role == CreditRole.Studio && !string.IsNullOrWhiteSpace(c.Person?.Name))
+                .Select(c => c.Person!.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
     }
 
     private static bool TryParseSource(string source, out ExternalIdSource parsed)

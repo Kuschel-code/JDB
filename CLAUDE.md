@@ -37,7 +37,7 @@ list contains `dotnet.microsoft.com` but without a `*.` prefix, so the subdomain
 
 If `dotnet` is missing, **don't burn turns trying to install it** — verify through CI:
 push the branch and read the `build-test` job. Locally, if only .NET 8/10 are installed,
-use a .NET 10 SDK — everything targets `net10.0` since v0.2.0.0.
+use a .NET 10 SDK — everything targets `net10.0` since v0.2.1.0.
 
 ## Layout
 
@@ -67,13 +67,13 @@ picks per call. Almost every bug that reached users was embedded-only.
   v0.1.9.2–v0.1.9.5: `no such column` on every existing database.
 - **Never bundle host-boundary assemblies** in the plugin zip (DI, Logging, Options, EF
   Core, SQLite) — Jellyfin provides them and duplicates break plugin load. Ship only
-  `MetaHub.*.dll`, `Npgsql*`, `Polly*`, `Microsoft.Extensions.Http.Polly.dll`, `build.yaml`.
+  `MetaHub.*.dll`, `Npgsql*`, `Polly.Extensions.Http.dll`, `Microsoft.Extensions.Http.Polly.dll`, `build.yaml`.
 - **SQLite can't `ORDER BY` a `DateTimeOffset`.** Already handled — but mirror any
   `Replace` chain between C# (`NormTitle`) and EF queries or fuzzy matching silently
   diverges.
-- **targetAbi `12.0.0.0` + `net10.0`** (since v0.2.0.0). The catalog filters by targetAbi, so a
+- **targetAbi `12.4.0.0` + `net10.0`** (since v0.2.1.0). The catalog filters by targetAbi, so a
   10.11 server keeps seeing v0.1.9.9 and a 12.x server gets 0.2.x. EF Core / Microsoft.Extensions
-  must track Jellyfin's own stack (10.0.11 for 12.0) or plugin load fails on a version clash.
+  must track Jellyfin's own stack (10.0.14 for 12.4) or plugin load fails on a version clash.
 - **Keyed providers are inert without a key** (TMDB, fanart.tv, Annict, AniDB) and are
   fixture-tested only. "Provider returns nothing" usually means no key or a blocked CDN,
   not a parser bug.

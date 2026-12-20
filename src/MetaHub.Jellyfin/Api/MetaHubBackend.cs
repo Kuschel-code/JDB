@@ -35,7 +35,7 @@ public class MetaHubBackend : IMetaHubBackend
     {
         if (!Config.UseEmbeddedEngine)
         {
-            var client = new MetaHubApiClient(_httpClientFactory);
+            var client = new MetaHubApiClient(_httpClientFactory, Config);
             return await MetaHubMapping.ResolveAsync(client, providerIds, lang, ct).ConfigureAwait(false);
         }
 
@@ -124,7 +124,7 @@ public class MetaHubBackend : IMetaHubBackend
     {
         if (!Config.UseEmbeddedEngine)
         {
-            var client = new MetaHubApiClient(_httpClientFactory);
+            var client = new MetaHubApiClient(_httpClientFactory, Config);
             return await client.GetImagesAsync(workId, ct).ConfigureAwait(false);
         }
 
@@ -340,7 +340,7 @@ public class MetaHubBackend : IMetaHubBackend
 
         if (!Config.UseEmbeddedEngine)
         {
-            var client = new MetaHubApiClient(_httpClientFactory);
+            var client = new MetaHubApiClient(_httpClientFactory, Config);
             var series = await MetaHubMapping.ResolveAsync(client, seriesProviderIds, null, ct).ConfigureAwait(false);
             if (series is null)
                 return null;

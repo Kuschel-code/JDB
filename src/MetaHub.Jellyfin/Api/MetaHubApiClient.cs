@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MetaHub.Jellyfin.Configuration;
+using MetaHub.Domain.Enums;
 
 namespace MetaHub.Jellyfin.Api;
 
@@ -19,100 +20,89 @@ public class MetaHubApiClient
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    public MetaHubApiClient(IHttpClientFactory httpClientFactory) => _httpClientFactory = httpClientFactory;
+    private readonly PluginConfiguration _config;
 
-    private static PluginConfiguration Config => Plugin.Instance!.Configuration;
+    public MetaHubApiClient(IHttpClientFactory httpClientFactory, PluginConfiguration config)
+    {
+        _httpClientFactory = httpClientFactory;
+        _config = config;
+    }
 
     private HttpClient CreateClient()
     {
         var client = _httpClientFactory.CreateClient(nameof(MetaHubApiClient));
-        client.Timeout = TimeSpan.FromSeconds(Math.Max(1, Config.RequestTimeoutSeconds));
-        if (!string.IsNullOrWhiteSpace(Config.ApiKey))
-            client.DefaultRequestHeaders.TryAddWithoutValidation("X-Api-Key", Config.ApiKey);
+        client.Timeout = TimeSpan.FromSeconds(Math.Max(1, _config.RequestTimeoutSeconds));
+        if (!string.IsNullOrWhiteSpace(_config.ApiKey))
+            client.DefaultRequestHeaders.TryAddWithoutValidation("X-Api-Key", _config.ApiKey);
         return client;
     }
 
-    private static string BaseUrl => Config.ApiBaseUrl.TrimEnd('/');
+    private string BaseUrl => _config.ApiBaseUrl.TrimEnd('/');
 
     /// <summary>Resolves a work by an external id (e.g. source="tmdb"), with optional language.</summary>
-    public async Task<WorkDto?> LookupAsync(string source, string id, string? lang, CancellationToken ct)
+    public Task<WorkDto?> LookupAsync(string source, string id, string? lang, CancellationToken ct)
     {
-        var client = CreateClient();
         var url = $"{BaseUrl}/api/lookup?source={Uri.EscapeDataString(source)}&id={Uri.EscapeDataString(id)}";
         if (!string.IsNullOrWhiteSpace(lang))
             url += $"&lang={Uri.EscapeDataString(lang)}";
-        try
-        {
-            var response = await client.GetAsync(url, ct).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
-                return null;
-            return await response.Content.ReadFromJsonAsync<WorkDto>(JsonOptions, ct).ConfigureAwait(false);
-        }
-        catch (Exception)
-        {
-            return null;
-        }
+        return GetAsync<WorkDto>(url, ct);
     }
 
-    public async Task<WorkDto?> GetWorkAsync(Guid id, CancellationToken ct)
-    {
-        var client = CreateClient();
-        try
-        {
-            var response = await client.GetAsync($"{BaseUrl}/api/work/{id}", ct).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
-                return null;
-            return await response.Content.ReadFromJsonAsync<WorkDto>(JsonOptions, ct).ConfigureAwait(false);
-        }
-        catch (Exception)
-        {
-            return null;
-        }
-    }
+    public Task<WorkDto?> GetWorkAsync(Guid id, CancellationToken ct)
+        => GetAsync<WorkDto>($"{BaseUrl}/api/work/{id}", ct);
 
     public async Task<IReadOnlyList<EpisodeDto>> GetEpisodesAsync(Guid workId, CancellationToken ct)
-    {
-        var client = CreateClient();
-        try
-        {
-            var response = await client.GetAsync($"{BaseUrl}/api/series/{workId}/episodes", ct).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
-                return Array.Empty<EpisodeDto>();
-            return await response.Content.ReadFromJsonAsync<List<EpisodeDto>>(JsonOptions, ct).ConfigureAwait(false)
-                   ?? new List<EpisodeDto>();
-        }
-        catch (Exception)
-        {
-            return Array.Empty<EpisodeDto>();
-        }
-    }
+        => await GetAsync<EpisodeDto[]>($"{BaseUrl}/api/series/{workId}/episodes", ct).ConfigureAwait(false) ?? [];
 
     public async Task<IReadOnlyList<ImageDto>> GetImagesAsync(Guid workId, CancellationToken ct)
+        => await GetAsync<ImageDto[]>($"{BaseUrl}/api/work/{workId}/images", ct).ConfigureAwait(false) ?? [];
+
+    private async Task<T?> GetAsync<T>(string url, CancellationToken ct) where T : class
     {
-        var client = CreateClient();
+        ct.ThrowIfCancellationRequested();
+        using var client = CreateClient();
         try
         {
-            var response = await client.GetAsync($"{BaseUrl}/api/work/{workId}/images", ct).ConfigureAwait(false);
+            using var response = await client.GetAsync(url, ct).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
-                return Array.Empty<ImageDto>();
-            return await response.Content.ReadFromJsonAsync<List<ImageDto>>(JsonOptions, ct).ConfigureAwait(false)
-                   ?? new List<ImageDto>();
+                return null;
+            return await response.Content.ReadFromJsonAsync<T>(JsonOptions, ct).ConfigureAwait(false);
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException or UriFormatException
+                                   || ex is OperationCanceledException && !ct.IsCancellationRequested)
         {
-            return Array.Empty<ImageDto>();
+            return null;
         }
     }
+}
+
+// The standalone API serializes enums as numbers. Other deployments may use names.
+internal sealed class EnumNameConverter<T> : JsonConverter<string> where T : struct, Enum
+{
+    public override string Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String)
+            return reader.GetString()!;
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var value)
+            && Enum.GetName(typeof(T), value) is { } name)
+            return name;
+        throw new JsonException($"Invalid {typeof(T).Name} value.");
+    }
+
+    public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options)
+        => writer.WriteStringValue(value);
 }
 
 public class WorkDto
 {
     public Guid Id { get; set; }
+    [JsonConverter(typeof(EnumNameConverter<MediaType>))]
     public string MediaType { get; set; } = string.Empty;
     public string CanonicalTitle { get; set; } = string.Empty;
     public string? OriginalTitle { get; set; }
     public int? ReleaseYear { get; set; }
     public string? Overview { get; set; }
+    [JsonConverter(typeof(EnumNameConverter<WorkStatus>))]
     public string Status { get; set; } = string.Empty;
     public List<string> Genres { get; set; } = new();
     public List<string> Studios { get; set; } = new();

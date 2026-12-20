@@ -12,7 +12,9 @@ public record WorkResponse(
     string? Overview,
     WorkStatus Status,
     IReadOnlyList<ExternalIdResponse> ExternalIds,
-    IReadOnlyList<PersonResponse> People);
+    IReadOnlyList<PersonResponse> People,
+    IReadOnlyList<string> Genres,
+    IReadOnlyList<string> Studios);
 
 public record ExternalIdResponse(string Source, string Value);
 
