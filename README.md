@@ -1,27 +1,71 @@
-<img src="assets/logo.png" alt="JDB logo" width="120" align="right" />
+<h1 align="center">
+  <img src="assets/metahub-header.png" width="100%" alt="JDB / MetaHub — Jellyfin Metadata Database">
+</h1>
 
-# JDB — MetaHub
+<p align="center">
+  Community metadata plugin for <a href="https://jellyfin.org/"><strong>Jellyfin 12</strong></a> · .NET 10<br>
+  <sub>AI-assisted development with Claude, ChatGPT and Codex</sub>
+</p>
 
-**Jellyfin Meta DB** — a self-hosted media metadata aggregator (.NET / C#).
+<p align="center">
+  <a href="https://github.com/Kuschel-code/JDB/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Kuschel-code/JDB?style=flat-square&amp;logo=github&amp;label=Release&amp;labelColor=212940&amp;color=7355C7"></a>
+  <a href="https://github.com/Kuschel-code/JDB/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Kuschel-code/JDB?style=flat-square&amp;logo=github&amp;labelColor=212940&amp;color=7355C7"></a>
+  <a href="https://github.com/Kuschel-code/JDB/releases"><img alt="GitHub downloads" src="https://img.shields.io/github/downloads/Kuschel-code/JDB/total?style=flat-square&amp;logo=github&amp;labelColor=212940&amp;color=087EA9"></a>
+  <a href="https://github.com/Kuschel-code/JDB/actions/workflows/ci.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/Kuschel-code/JDB/ci.yml?branch=main&amp;style=flat-square&amp;label=Build&amp;labelColor=212940"></a>
+  <img alt="Jellyfin 12" src="https://img.shields.io/badge/Jellyfin-12-00A4DC?style=flat-square&amp;labelColor=212940">
+</p>
 
-[![CI](https://github.com/Kuschel-code/JDB/actions/workflows/ci.yml/badge.svg)](https://github.com/Kuschel-code/JDB/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Kuschel-code/JDB?sort=semver)](https://github.com/Kuschel-code/JDB/releases/latest)
-[![.NET](https://img.shields.io/badge/.NET-10.0-512BD4)](https://dotnet.microsoft.com/)
-[![Jellyfin](https://img.shields.io/badge/Jellyfin-12-00A4DC)](https://jellyfin.org/)
+<p align="center">
+  <a href="#installation"><strong>Installation</strong></a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#what-you-can-do">Features</a> ·
+  <a href="#configuration">Configuration</a> ·
+  <a href="#get-started--standalone-server-optional">Standalone API</a> ·
+  <a href="https://github.com/Kuschel-code/JDB/issues">Support</a>
+</p>
 
-MetaHub builds a single canonical, unified view per media item by combining several
-official providers, cross-linking them by ID and caching everything locally — so
-Jellyfin (and other clients) get consistent, rich metadata and artwork without hammering
-every external API on each scan.
+MetaHub brings metadata and artwork from multiple providers into your Jellyfin library.
+It links external IDs, combines descriptions, genres, cast, studios and images, and caches
+the results locally. Run it directly inside Jellyfin or connect it to a shared MetaHub server.
 
-Like [Shoko](https://shokoanime.com/), MetaHub **identifies local files exactly**
-(file hash / acoustic fingerprint / identifier) instead of guessing from filenames, and
-only then aggregates metadata.
+## Choose a release
 
-> Scope: **metadata only**. MetaHub does not index or provide unlicensed
-> streaming/download sources. It identifies files you already own and enriches them.
+| Jellyfin | Plugin version | Download |
+|---|---|---|
+| **12.4** | **[Latest release](https://github.com/Kuschel-code/JDB/releases/latest)** (0.2.1.0) | [Plugin ZIP](https://github.com/Kuschel-code/JDB/releases/download/v0.2.1.0/metahub-jellyfin-plugin-v0.2.1.0.zip) |
+| 12.0–12.3 | [0.2.0.0](https://github.com/Kuschel-code/JDB/releases/tag/v0.2.0.0) | Jellyfin catalog |
+| 10.11.x | [0.1.9.9](https://github.com/Kuschel-code/JDB/releases/tag/v0.1.9.9) | Jellyfin catalog |
 
-**Media types:** Music · Movies · Series · Anime · Books
+> [!TIP]
+> Use embedded mode for the simplest setup. MetaHub stores its cache inside Jellyfin using SQLite.
+> A separate server is optional.
+
+## Screenshots
+
+Screenshots from MetaHub 0.2.1.0 running inside Jellyfin 12.4 on a demo server.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><a href="assets/screenshots/general.png"><img src="assets/screenshots/general.png" alt="General settings with embedded mode, content types and metadata providers"></a><br><strong>General</strong><br><sub>Choose operating mode, content types and providers.</sub></td>
+    <td width="50%" align="center"><a href="assets/screenshots/libraries.png"><img src="assets/screenshots/libraries.png" alt="Library settings with per-library metadata controls"></a><br><strong>Libraries</strong><br><sub>Enable or disable MetaHub per library or individual item.</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="assets/screenshots/sources.png"><img src="assets/screenshots/sources.png" alt="Metadata sources settings with enrichment controls and optional API keys"></a><br><strong>Metadata sources</strong><br><sub>Configure enrichment, credentials and custom sources.</sub></td>
+    <td align="center"><a href="assets/screenshots/help.png"><img src="assets/screenshots/help.png" alt="Built-in help with first steps and scheduled tasks"></a><br><strong>Help</strong><br><sub>Follow setup steps and learn how the cache works.</sub></td>
+  </tr>
+</table>
+
+## What you can do
+
+- **Unified metadata** — combine multiple sources across movies, series, anime, music and books.
+- **Anime identification** — cross-reference AniList, MAL, AniDB, TMDB and other IDs. Optional AniDB file-hash lookup supports exact identification of known anime files.
+- **Artwork and credits** — retrieve available posters, backdrops, logos, cast, studios and genres.
+- **Library control** — choose supported media types and exclude libraries or individual items.
+- **Your own metadata** — connect local JSON/NFO files or an HTTP endpoint.
+- **Scheduled enrichment** — refresh mappings and enrich cached metadata in Jellyfin.
+- **Standalone API** — share the database with other clients and export NFO files.
+
+MetaHub works with metadata for media you own.
 
 ## Two ways to run
 
@@ -36,7 +80,7 @@ only then aggregates metadata.
 
 | Jellyfin server | MetaHub plugin | .NET |
 |---|---|---|
-| **12.4** | **0.2.1.0** (source build) | 10 |
+| **12.4** | **0.2.1.0** | 10 |
 | 12.0–12.3 | 0.2.0.0 | 10 |
 | 10.11.x | 0.1.9.9 (last 10.11 build) | 9 |
 
@@ -45,7 +89,7 @@ server, so a 10.11 server keeps seeing 0.1.9.9 and a 12.x server gets 0.2.x. Upg
 server from 10.11 to 12? Update the plugin from the catalog after the upgrade and restart —
 the embedded database is kept.
 
-## Get started — Jellyfin plugin (embedded, no Docker)
+## Installation
 
 The recommended setup. The plugin runs the **whole engine inside Jellyfin** — a local
 SQLite database in the plugin data folder, in-process identification/enrichment, and
@@ -59,14 +103,17 @@ ingest/enrichment exposed as Jellyfin **Scheduled Tasks**. Datasets come from Gi
    ```
 
 2. **Install** from Catalog → Metadata → **MetaHub**, then restart Jellyfin.
-3. **Configure** under Plugins → MetaHub (**Mode / Library / Engine / Sources / About**) —
+3. **Configure** under Plugins → MetaHub (**General / Libraries / Metadata sources / Help**) —
    keep *embedded* on. Optional: add a TMDB key (movies/series), a fanart.tv key
    (extra artwork), an Annict token, and AniDB credentials (exact file identification
    plus rich anime metadata). Every source can be toggled individually.
 4. **Run the tasks** (Dashboard → Scheduled Tasks): **MetaHub: Update anime mappings**
    once, then **MetaHub: Enrich metadata**.
 
-That's it — Jellyfin now pulls metadata and artwork from your local MetaHub.
+5. **Enable MetaHub** in your library settings as a metadata downloader and image fetcher for supported item types. Refresh metadata on a title to see the results.
+
+For manual installation, download the plugin ZIP for your Jellyfin version, stop Jellyfin,
+extract it into a versioned folder in the Jellyfin plugins directory, and start Jellyfin again.
 
 The embedded database is a **rebuildable cache**: on plugin updates that change the
 schema it is wiped and rebuilt automatically from the datasets and provider caches —
@@ -169,7 +216,7 @@ docs/
 
 ## Configuration
 
-In **embedded** mode all settings live in the plugin UI (Mode / Library / Engine). In
+In **embedded** mode all settings live in the plugin UI (General / Libraries / Metadata sources). In
 **server** mode the engine is configured in `MetaHub.Api/appsettings.json`. Both are
 documented in **[docs/CONFIGURATION.md](docs/CONFIGURATION.md)** (defaults, env-var
 overrides, secrets handling).
